@@ -50,7 +50,7 @@ Aplicación full-stack para administrar la cartera crediticia de una empresa pre
 
 ### Acceso a la base de datos (`lib/db.js`)
 
-- **Modo directo** (sin `PROXY_URL`): pool `pg` (`max: 10`, `keepAlive`, `connectionTimeoutMillis: 5000`). Usado en desarrollo local.
+- **Modo directo** (sin `PROXY_URL`): pool `pg` (`max: 4`, `idleTimeoutMillis: 10000`, `connectionTimeoutMillis: 5000`, `allowExitOnIdle`). Usado en desarrollo local.
 - **Modo proxy** (con `PROXY_URL` + `PROXY_API_KEY`): cada query se envía por `POST {PROXY_URL}/query`. Incluye resiliencia: timeout 90 s, 3 reintentos, manejo de *cold start* de Render (espera 35 s ante 502/503 con HTML).
 - `withTransaction(fn)`: BEGIN/COMMIT/ROLLBACK sobre un único cliente del pool en modo directo. **En modo proxy NO hay atomicidad real** (sin sesión entre llamadas) → ejecuta `fn` secuencialmente (best effort) y deja advertencia en logs.
 
@@ -470,7 +470,7 @@ const DIAS = { diario: 1, semanal: 7, quincenal: 15, mensual: 30, anual: 360 }
 
 **Acción pendiente:** el cambio en `.env.local` solo afecta desarrollo local. **Hay que actualizar `DB_PORT=6543` en las variables de entorno del proyecto en Vercel (Settings → Environment Variables) y volver a desplegar** para que tome efecto en producción.
 
-**Si vuelve a ocurrir** tras el cambio de puerto: bajar `max` en `createPool()` (lib/db.js, hoy en `3`), o migrar este proyecto al modo proxy HTTP (`PROXY_URL`) como ya hace Proyecto RCV — desacopla las conexiones de Postgres del escalado serverless de Vercel por completo.
+**Si vuelve a ocurrir** tras el cambio de puerto: ajustar `max` en `createPool()` (lib/db.js, **hoy en `4`** desde 2026-10-21, ver §30), o migrar este proyecto al modo proxy HTTP (`PROXY_URL`) como ya hace Proyecto RCV — desacopla las conexiones de Postgres del escalado serverless de Vercel por completo.
 
 ---
 
@@ -1204,3 +1204,25 @@ El caso real (`CRED-000723`) se originó por la vía de **Cargue Inicial**, la �
 **Estado: corregido, desplegado y confirmado por Nelson (2026-08-21).** El backfill (`28_fix_credito_libre_mal_creado.sql`) se corrió en Supabase (proyecto `HERMANOS_LIÑAN`): el diagnóstico encontró **7 créditos afectados** — `CRED-000476`, `CRED-000612`, `CRED-000646`, `CRED-000689`, `CRED-000716`, `CRED-000723`, `CRED-000739` —, todos en el caso seguro (sin ningún pago registrado, sin ningún caso ambiguo). El `UPDATE` los corrigió a los 7; verificado con el reporte final del paso 3, que devolvió 0 filas. El código (`app/migracion/cargue-inicial/page.js`, `app/api/migracion/cargue-inicial/route.js`, `app/prestamos/nuevo/page.js`) ya está desplegado (`git push` confirmado) — los formularios ya no ofrecen `credito_libre` como tipo seleccionable y el endpoint de Cargue Inicial lo rechaza con 400 si llegara de todas formas.
 
 **Nota:** `CRED-000476` (el más antiguo de los 7, capital $20.000.000) tenía `fecha_vencimiento = 2023-09-15` — muy anterior a su `fecha_creacion` (2026-07-13) — consistente con que Cargue Inicial está diseñado para legalizar deudas antiguas con fecha de desembolso en el pasado. Si en el futuro aparece un `credito_libre` nuevo con este mismo síntoma (en mora casi de inmediato tras el desembolso), es señal de que existe una **tercera** vía de creación de créditos aún no identificada que tampoco filtra `comportamiento='sin_cuotas_futuras'` — revisar `POST /api/productos/unificar` (§21) y cualquier script de migración/importación nuevo que use `generarCuotas()`.
+
+---
+
+## 30. Diagnóstico de rendimiento ("app lenta") y fix `max` del pool — 2026-10-21
+
+**Síntoma:** un usuario reporta la aplicación lenta.
+
+**Diagnóstico con datos reales de producción** (Supabase `HERMANOS_LIÑAN`, `fecnicckenqlmpqefkth`, vía MCP):
+- Volumen **diminuto**: 4.688 cuotas, 1.585 pagos, 915 productos, 416 clientes, 2.669 movimientos de caja.
+- La query más pesada del dashboard (#13, subconsulta correlacionada por fila) corre en **1.2 ms** (`EXPLAIN ANALYZE`), toda por *Bitmap Index Scan*. El advisor de Supabase reporta **9 índices "sin usar"** — justamente porque las tablas son muy pequeñas. **La BD NO es el cuello de botella y los índices NO son el problema** a este volumen (la migración 14 sigue sin aplicarse en prod y es irrelevante para velocidad).
+- **Causa real (arquitectura/red, no SQL):** las **16 queries del dashboard en `Promise.all` se ejecutaban en SERIE por `max: 1`** en `lib/db.js` (cada una es un round-trip a Supabase us-east-2). Súmese cold starts de Vercel serverless (plan Hobby) e instancia **NANO** `t4g.nano` (0.5 GB RAM, 57% en reposo).
+
+**Fix aplicado:** `lib/db.js` → `createPool()` → `max: 1` **a `max: 4`**. Restaura el paralelismo del `Promise.all` del dashboard (de ~16 round-trips encadenados a 4 en paralelo). Seguro en modo Transaction (puerto 6543); en el momento del cambio el pooler tenía 23/60 conexiones → margen suficiente. Se actualizó el bloque de comentario de `lib/db.js` que antes argumentaba a favor de `max:1`.
+
+> **Requiere `git push`** para llegar a producción (Vercel) — el cambio en el archivo local no afecta prod hasta desplegar, igual que la nota de `DB_PORT` del §7.
+
+**Pendientes (no aplicados — más esfuerzo/riesgo, requieren revisión):**
+- Consolidar las 16 queries del dashboard en ~5 (CTEs que reúsen los scans de `cred_pagos`/`cred_cuotas`/`cred_productos`) → menos round-trips. Riesgo: cada query tiene historial de fixes de negocio; revisar 1:1.
+- Confirmar región de Vercel = `us-east` (iad1), cerca de Supabase us-east-2.
+- Verificar `DB_PORT=6543` en las env vars de Vercel (§7, acción que figura como pendiente).
+- Índices menores sugeridos por el advisor (FKs sin índice: `cred_pagos.cuota_id`, `cred_productos.empresa_id`, `cred_gastos.empresa_id`) — irrelevantes para velocidad hoy, solo higiene.
+- Si crece la concurrencia de cobradores: subir de NANO.
