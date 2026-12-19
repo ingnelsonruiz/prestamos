@@ -721,7 +721,9 @@ export default function DetallePrestamo() {
             Los resúmenes (capital que debe hoy, conteo de estados) van en una
             franja debajo de la tabla para no ensanchar ninguna columna. */}
         <div className="overflow-x-auto">
-        <table className="w-full min-w-[900px] text-sm tabular-nums">
+        {/* Cuadrícula tipo Excel: cada celda con su borde, para que el analista no
+            confunda la información de una celda con la de la vecina. */}
+        <table className="w-full min-w-[900px] text-sm tabular-nums border-collapse [&_th]:border [&_td]:border [&_th]:border-gray-300 [&_td]:border-gray-300">
           <thead className="bg-gray-50 text-gray-500 uppercase text-[11px] tracking-wide">
             <tr className="whitespace-nowrap">
               <th className="text-left px-3 py-3 w-10">#</th>
@@ -730,7 +732,7 @@ export default function DetallePrestamo() {
               <th className="text-right px-3 py-3">Capital</th>
               <th className="text-right px-3 py-3">Interés</th>
               <th className="text-right px-3 py-3">Pagado</th>
-              <th className="text-right px-3 py-3 bg-purple-50 text-purple-700 cursor-help border-x border-purple-100"
+              <th className="text-right px-3 py-3 bg-purple-50 text-purple-700 cursor-help !border-x-2 !border-purple-300"
                 title="Lo que el cliente debía justo antes de pagar esta cuota: capital pendiente en ese momento + interés del período. Se calcula con lo registrado en cada pago (no cambia con recálculos posteriores).">
                 Debía antes del pago ⓘ
               </th>
@@ -753,7 +755,7 @@ export default function DetallePrestamo() {
                 <td className="px-3 py-2 text-right text-blue-600">{fmt(c.abono_capital)}</td>
                 <td className="px-3 py-2 text-right text-orange-500">{fmt(c.abono_interes)}</td>
                 <td className="px-3 py-2 text-right text-green-600">{fmt(c.monto_pagado)}</td>
-                <td className="px-3 py-2 text-right bg-purple-50/50 border-x border-purple-100"
+                <td className="px-3 py-2 text-right bg-purple-50/50 !border-x-2 !border-purple-300"
                   title={antes ? `Antes del recibo ${antes.recibo || ''}${antes.numPagos > 1 ? ` (primer pago de ${antes.numPagos})` : ''}` : 'Esta cuota aún no tiene pagos'}>
                   {antes ? (
                     <div className="leading-tight">
@@ -806,7 +808,7 @@ export default function DetallePrestamo() {
               <td className="px-3 py-3 text-right text-green-700">
                 {fmt(data.cuotas?.reduce((s,c) => s + parseFloat(c.monto_pagado||0), 0) || 0)}
               </td>
-              <td className="px-3 py-3 bg-purple-50/50 border-x border-purple-100" />
+              <td className="px-3 py-3 bg-purple-50/50 !border-x-2 !border-purple-300" />
               <td className="px-3 py-3 text-right text-red-600">
                 {fmt(data.cuotas?.reduce((s,c) => s + Math.max(0, parseFloat(c.monto_cuota||0) - parseFloat(c.monto_pagado||0)), 0) || 0)}
               </td>
