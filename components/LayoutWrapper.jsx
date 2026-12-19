@@ -42,7 +42,7 @@ export default function LayoutWrapper({ children }) {
       )}
 
       {/* Contenido principal */}
-      <div className="flex-1 flex flex-col min-h-screen">
+      <div className="flex-1 flex flex-col min-h-screen min-w-0">{/* min-w-0: deja que el contenido se ajuste al ancho junto al menú lateral (sin desplazamiento horizontal de toda la página) */}
 
         {/* Header móvil */}
         <header className="lg:hidden bg-[#1e3a5f] text-white px-4 py-3 flex items-center justify-between sticky top-0 z-30">
