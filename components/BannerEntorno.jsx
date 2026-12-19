@@ -13,6 +13,10 @@
 // Ver Creditod/Ambiente de Prueba.md
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+
+const RUTAS_PUBLICAS = ['/login', '/estado', '/registro', '/autoregistro']
 
 const PRUEBAS_POR_BUILD =
   process.env.NEXT_PUBLIC_ENTORNO === 'pruebas' ||
@@ -20,6 +24,8 @@ const PRUEBAS_POR_BUILD =
 
 export default function BannerEntorno() {
   const [info, setInfo] = useState(null)
+  const pathname = usePathname() || ''
+  const esPublica = RUTAS_PUBLICAS.some(r => pathname.startsWith(r))
 
   useEffect(() => {
     fetch('/api/entorno', { cache: 'no-store' })
@@ -58,6 +64,13 @@ export default function BannerEntorno() {
                            ${alarma ? 'bg-white text-red-700' : 'bg-gray-900 text-yellow-300'}`}>
             {textoBase}
           </span>
+          {/* Acceso al botón de actualización (solo dentro de la app, nunca si está conectado a producción) */}
+          {!alarma && !esPublica && (
+            <Link href="/actualizar-prueba"
+              className="text-xs font-bold px-3 py-1 rounded-lg bg-gray-900 text-white hover:bg-gray-700 whitespace-nowrap">
+              🔄 Actualizar desde producción
+            </Link>
+          )}
         </div>
       </div>
 
