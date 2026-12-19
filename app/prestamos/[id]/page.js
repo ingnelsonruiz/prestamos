@@ -182,6 +182,43 @@ export default function DetallePrestamo() {
     }, 0) || 0
   const puedeEditar     = !data.tiene_pagos
 
+  // ── "Debía antes del pago" (por cuota) ─────────────────────────────────
+  // Lo que el cliente debía justo antes del PRIMER pago aplicado a cada cuota:
+  //   capital pendiente en ese momento + interés del período de esa cuota.
+  // Se calcula SOLO con cred_pagos.monto_capital / monto_interes (inmutables,
+  // guardados al momento del cobro) — NUNCA con cred_cuotas.abono_capital /
+  // abono_interes, que recalcularCuotasPlano() reescribe después de cada pago
+  // (regla crítica 13 de Creditod/CLAUDE.md).
+  //   capital antes = monto_capital del crédito − Σ monto_capital de los pagos
+  //                   registrados ANTES de ese pago (orden: fecha_pago, recibo)
+  //   interés       = Σ monto_interes de los pagos de esa cuota
+  const saldoAntesPorCuota = (() => {
+    const ordenados = [...pagos].sort((a, b) =>
+      String(a.fecha_pago).localeCompare(String(b.fecha_pago)) ||
+      String(a.numero_recibo || '').localeCompare(String(b.numero_recibo || '')))
+    const capitalInicial = parseFloat(data.monto_capital || 0)
+    let capitalPagadoAcum = 0
+    const mapa = {}
+    for (const pg of ordenados) {
+      const capitalPago = parseFloat(pg.monto_capital || 0)
+      const interesPago = parseFloat(pg.monto_interes || 0)
+      if (!mapa[pg.cuota_id]) {
+        mapa[pg.cuota_id] = {
+          capitalAntes: Math.max(0, capitalInicial - capitalPagadoAcum),
+          interes: 0,
+          recibo: pg.numero_recibo,
+          fecha: pg.fecha_pago,
+          numPagos: 0,
+        }
+      }
+      mapa[pg.cuota_id].interes += interesPago
+      mapa[pg.cuota_id].numPagos += 1
+      capitalPagadoAcum += capitalPago
+    }
+    for (const k of Object.keys(mapa)) mapa[k].total = mapa[k].capitalAntes + mapa[k].interes
+    return mapa
+  })()
+
   // Fecha real de entrega del dinero (editable al crear el crédito, ver
   // 22_fecha_desembolso.sql). Créditos anteriores a esa migración no la
   // tienen — se usa fecha_creacion::date como respaldo. Se arma con
@@ -688,6 +725,10 @@ export default function DetallePrestamo() {
               <th className="text-right px-4 py-3">Capital</th>
               <th className="text-right px-4 py-3">Interés</th>
               <th className="text-right px-4 py-3">Pagado</th>
+              <th className="text-right px-4 py-3 cursor-help"
+                title="Lo que el cliente debía justo antes de pagar esta cuota: capital pendiente en ese momento + interés del período. Se calcula con lo registrado en cada pago (no cambia con recálculos posteriores).">
+                Debía antes del pago <span className="text-gray-400">ⓘ</span>
+              </th>
               <th className="text-right px-4 py-3">Pendiente</th>
               <th className="text-left px-4 py-3">Estado</th>
               <th className="text-left px-4 py-3">Mora</th>
@@ -700,12 +741,22 @@ export default function DetallePrestamo() {
               <tr key={c.id} className={`hover:bg-gray-50 ${c.estado==='mora'?'bg-red-50':c.estado==='pagada'?'bg-green-50/30':c.estado==='parcial'?'bg-yellow-50/40':''}`}>
                 <td className="px-4 py-2.5 font-medium">{c.numero_cuota}</td>
                 {data.tipo !== 'fiado' && (
-                  <td className="px-4 py-2.5 text-gray-500">{new Date(c.fecha_vencimiento).toLocaleDateString('es-CO')}</td>
+                  <td className="px-4 py-2.5 text-gray-500">{new Date(String(c.fecha_vencimiento).split('T')[0] + 'T12:00:00').toLocaleDateString('es-CO')}</td>
                 )}
                 <td className="px-4 py-2.5 text-right font-semibold">{fmt(c.monto_cuota)}</td>
                 <td className="px-4 py-2.5 text-right text-blue-600">{fmt(c.abono_capital)}</td>
                 <td className="px-4 py-2.5 text-right text-orange-500">{fmt(c.abono_interes)}</td>
                 <td className="px-4 py-2.5 text-right text-green-600">{fmt(c.monto_pagado)}</td>
+                <td className="px-4 py-2.5 text-right">
+                  {saldoAntesPorCuota[c.id] ? (
+                    <div title={`Antes del recibo ${saldoAntesPorCuota[c.id].recibo || ''}${saldoAntesPorCuota[c.id].numPagos > 1 ? ` (primer pago de ${saldoAntesPorCuota[c.id].numPagos})` : ''}`}>
+                      <span className="font-semibold text-purple-700">{fmt(saldoAntesPorCuota[c.id].total)}</span>
+                      <div className="text-[11px] text-gray-500 whitespace-nowrap">
+                        cap. {fmt(saldoAntesPorCuota[c.id].capitalAntes)} + int. {fmt(saldoAntesPorCuota[c.id].interes)}
+                      </div>
+                    </div>
+                  ) : <span className="text-gray-300">—</span>}
+                </td>
                 <td className="px-4 py-2.5 text-right">
                   {pend > 0
                     ? <span className="font-bold text-red-600">{fmt(pend)}</span>
@@ -755,6 +806,7 @@ export default function DetallePrestamo() {
               <td className="px-4 py-3 text-right text-green-700">
                 {fmt(data.cuotas?.reduce((s,c) => s + parseFloat(c.monto_pagado||0), 0) || 0)}
               </td>
+              <td className="px-4 py-3" />
               <td className="px-4 py-3 text-right text-red-600">
                 {fmt(data.cuotas?.reduce((s,c) => s + Math.max(0, parseFloat(c.monto_cuota||0) - parseFloat(c.monto_pagado||0)), 0) || 0)}
               </td>
@@ -1002,7 +1054,7 @@ export default function DetallePrestamo() {
               {data.retornos.map(r => (
                 <tr key={r.id} className="hover:bg-gray-50">
                   <td className="px-4 py-2.5 text-gray-600">
-                    {new Date(r.fecha_retorno).toLocaleDateString('es-CO', {day:'2-digit', month:'short', year:'numeric'})}
+                    {new Date(String(r.fecha_retorno).split('T')[0] + 'T12:00:00').toLocaleDateString('es-CO', {day:'2-digit', month:'short', year:'numeric'})}
                   </td>
                   <td className="px-4 py-2.5 text-right text-blue-600 font-semibold">
                     {fmt(r.monto_capital)}
