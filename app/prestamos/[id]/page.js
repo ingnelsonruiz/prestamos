@@ -716,59 +716,66 @@ export default function DetallePrestamo() {
             )}
           </div>
         </div>
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-gray-500 uppercase text-xs">
-            <tr>
-              <th className="text-left px-4 py-3">#</th>
-              {data.tipo !== 'fiado' && <th className="text-left px-4 py-3">Vencimiento</th>}
-              <th className="text-right px-4 py-3">Cuota</th>
-              <th className="text-right px-4 py-3">Capital</th>
-              <th className="text-right px-4 py-3">Interés</th>
-              <th className="text-right px-4 py-3">Pagado</th>
-              <th className="text-right px-4 py-3 cursor-help"
+        {/* Tabla de cuotas — columnas compactas, números alineados (tabular-nums),
+            scroll horizontal en pantallas angostas para no cortar Estado/Mora.
+            Los resúmenes (capital que debe hoy, conteo de estados) van en una
+            franja debajo de la tabla para no ensanchar ninguna columna. */}
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[900px] text-sm tabular-nums">
+          <thead className="bg-gray-50 text-gray-500 uppercase text-[11px] tracking-wide">
+            <tr className="whitespace-nowrap">
+              <th className="text-left px-3 py-3 w-10">#</th>
+              {data.tipo !== 'fiado' && <th className="text-left px-3 py-3">Vencimiento</th>}
+              <th className="text-right px-3 py-3">Cuota</th>
+              <th className="text-right px-3 py-3">Capital</th>
+              <th className="text-right px-3 py-3">Interés</th>
+              <th className="text-right px-3 py-3">Pagado</th>
+              <th className="text-right px-3 py-3 bg-purple-50 text-purple-700 cursor-help border-x border-purple-100"
                 title="Lo que el cliente debía justo antes de pagar esta cuota: capital pendiente en ese momento + interés del período. Se calcula con lo registrado en cada pago (no cambia con recálculos posteriores).">
-                Debía antes del pago <span className="text-gray-400">ⓘ</span>
+                Debía antes del pago ⓘ
               </th>
-              <th className="text-right px-4 py-3">Pendiente</th>
-              <th className="text-left px-4 py-3">Estado</th>
-              <th className="text-left px-4 py-3">Mora</th>
+              <th className="text-right px-3 py-3">Pendiente</th>
+              <th className="text-center px-3 py-3">Estado</th>
+              <th className="text-center px-3 py-3">Mora</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {(data.cuotas||[]).map(c => {
               const pend = Math.max(0, parseFloat(c.monto_cuota) - parseFloat(c.monto_pagado||0))
+              const antes = saldoAntesPorCuota[c.id]
               return (
-              <tr key={c.id} className={`hover:bg-gray-50 ${c.estado==='mora'?'bg-red-50':c.estado==='pagada'?'bg-green-50/30':c.estado==='parcial'?'bg-yellow-50/40':''}`}>
-                <td className="px-4 py-2.5 font-medium">{c.numero_cuota}</td>
+              <tr key={c.id} className={`whitespace-nowrap hover:bg-gray-50 ${c.estado==='mora'?'bg-red-50':c.estado==='pagada'?'bg-green-50/30':c.estado==='parcial'?'bg-yellow-50/40':''}`}>
+                <td className="px-3 py-2 font-medium text-gray-700">{c.numero_cuota}</td>
                 {data.tipo !== 'fiado' && (
-                  <td className="px-4 py-2.5 text-gray-500">{new Date(String(c.fecha_vencimiento).split('T')[0] + 'T12:00:00').toLocaleDateString('es-CO')}</td>
+                  <td className="px-3 py-2 text-gray-500">{new Date(String(c.fecha_vencimiento).split('T')[0] + 'T12:00:00').toLocaleDateString('es-CO')}</td>
                 )}
-                <td className="px-4 py-2.5 text-right font-semibold">{fmt(c.monto_cuota)}</td>
-                <td className="px-4 py-2.5 text-right text-blue-600">{fmt(c.abono_capital)}</td>
-                <td className="px-4 py-2.5 text-right text-orange-500">{fmt(c.abono_interes)}</td>
-                <td className="px-4 py-2.5 text-right text-green-600">{fmt(c.monto_pagado)}</td>
-                <td className="px-4 py-2.5 text-right">
-                  {saldoAntesPorCuota[c.id] ? (
-                    <div title={`Antes del recibo ${saldoAntesPorCuota[c.id].recibo || ''}${saldoAntesPorCuota[c.id].numPagos > 1 ? ` (primer pago de ${saldoAntesPorCuota[c.id].numPagos})` : ''}`}>
-                      <span className="font-semibold text-purple-700">{fmt(saldoAntesPorCuota[c.id].total)}</span>
-                      <div className="text-[11px] text-gray-500 whitespace-nowrap">
-                        cap. {fmt(saldoAntesPorCuota[c.id].capitalAntes)} + int. {fmt(saldoAntesPorCuota[c.id].interes)}
+                <td className="px-3 py-2 text-right font-semibold">{fmt(c.monto_cuota)}</td>
+                <td className="px-3 py-2 text-right text-blue-600">{fmt(c.abono_capital)}</td>
+                <td className="px-3 py-2 text-right text-orange-500">{fmt(c.abono_interes)}</td>
+                <td className="px-3 py-2 text-right text-green-600">{fmt(c.monto_pagado)}</td>
+                <td className="px-3 py-1.5 text-right bg-purple-50/50 border-x border-purple-100"
+                  title={antes ? `Antes del recibo ${antes.recibo || ''}${antes.numPagos > 1 ? ` (primer pago de ${antes.numPagos})` : ''}` : 'Esta cuota aún no tiene pagos'}>
+                  {antes ? (
+                    <div className="leading-tight">
+                      <span className="font-semibold text-purple-700">{fmt(antes.total)}</span>
+                      <div className="text-[10px] text-gray-500">
+                        {fmt(antes.capitalAntes)} + {fmt(antes.interes)}
                       </div>
                     </div>
                   ) : <span className="text-gray-300">—</span>}
                 </td>
-                <td className="px-4 py-2.5 text-right">
+                <td className="px-3 py-2 text-right">
                   {pend > 0
                     ? <span className="font-bold text-red-600">{fmt(pend)}</span>
                     : <span className="text-gray-300">—</span>
                   }
                 </td>
-                <td className="px-4 py-2.5">
+                <td className="px-3 py-2 text-center">
                   <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${estadoColor[c.estado]||estadoColor.pendiente}`}>
                     {c.estado}
                   </span>
                 </td>
-                <td className="px-4 py-2.5 text-xs">
+                <td className="px-3 py-2 text-center text-xs">
                   {c.dias_mora > 0
                     ? <span className="text-red-600 font-semibold">{c.dias_mora}d</span>
                     : <span className="text-gray-300">—</span>}
@@ -779,45 +786,54 @@ export default function DetallePrestamo() {
           </tbody>
           {/* ── TOTALES ── */}
           <tfoot className="border-t-2 border-gray-300 bg-gray-50 font-bold text-sm">
-            <tr>
-              <td className="px-4 py-3 text-gray-600 uppercase text-xs tracking-wide"
+            <tr className="whitespace-nowrap">
+              <td className="px-3 py-3 text-gray-600 uppercase text-xs tracking-wide"
                 colSpan={data.tipo !== 'fiado' ? 2 : 1}>
-                TOTALES ({data.cuotas?.length || 0} cuotas)
+                Totales ({data.cuotas?.length || 0} cuotas)
               </td>
-              <td className="px-4 py-3 text-right text-gray-800">
+              <td className="px-3 py-3 text-right text-gray-800">
                 {fmt(data.cuotas?.reduce((s,c) => s + parseFloat(c.monto_cuota||0), 0) || 0)}
               </td>
-              <td className="px-4 py-3 text-right text-blue-700">
+              <td className="px-3 py-3 text-right text-blue-700">
                 {fmt(data.cuotas?.reduce((s,c) => s + parseFloat(c.abono_capital||0), 0) || 0)}
-                {/* Aclaración: el total de arriba es el capital de TODO el
-                    crédito (pagado + pendiente) — lo que realmente falta por
-                    cobrar de capital hoy es saldoCapitalPendiente. Sin esta
-                    línea, el usuario no tenía forma de saber cuánto capital
-                    real debe el cliente con solo mirar la tabla. */}
-                {saldoCapitalPendiente > 0.5 && (
-                  <div className="text-xs font-normal text-gray-500 mt-0.5 whitespace-nowrap">
-                    Debe de capital: <span className="text-red-600 font-bold text-sm">{fmt(saldoCapitalPendiente)}</span>
-                  </div>
-                )}
               </td>
-              <td className="px-4 py-3 text-right text-orange-600">
+              <td className="px-3 py-3 text-right text-orange-600">
                 {fmt(data.cuotas?.reduce((s,c) => s + parseFloat(c.abono_interes||0), 0) || 0)}
               </td>
-              <td className="px-4 py-3 text-right text-green-700">
+              <td className="px-3 py-3 text-right text-green-700">
                 {fmt(data.cuotas?.reduce((s,c) => s + parseFloat(c.monto_pagado||0), 0) || 0)}
               </td>
-              <td className="px-4 py-3" />
-              <td className="px-4 py-3 text-right text-red-600">
+              <td className="px-3 py-3 bg-purple-50/50 border-x border-purple-100" />
+              <td className="px-3 py-3 text-right text-red-600">
                 {fmt(data.cuotas?.reduce((s,c) => s + Math.max(0, parseFloat(c.monto_cuota||0) - parseFloat(c.monto_pagado||0)), 0) || 0)}
               </td>
-              <td colSpan={2} className="px-4 py-3 text-xs text-gray-400 text-right">
-                {data.cuotas?.filter(c=>c.estado==='pagada').length || 0} pagadas ·{' '}
-                {data.cuotas?.filter(c=>c.estado==='parcial').length || 0} parciales ·{' '}
-                {data.cuotas?.filter(c=>c.estado==='pendiente').length || 0} pendientes
-              </td>
+              <td colSpan={2} />
             </tr>
           </tfoot>
         </table>
+        </div>
+
+        {/* Franja de resumen debajo de la tabla. El total de la columna Capital es
+            el capital de TODO el crédito (pagado + pendiente); lo que falta por
+            cobrar de capital hoy es saldoCapitalPendiente. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 border-t border-gray-200 bg-white text-xs text-gray-500">
+          <div className="flex flex-wrap gap-x-6 gap-y-1">
+            {saldoCapitalPendiente > 0.5 && (
+              <span title="Capital que el cliente debe hoy, sin intereses futuros (referencia para liquidar)">
+                Debe de capital hoy: <strong className="text-red-600 text-sm">{fmt(saldoCapitalPendiente)}</strong>
+              </span>
+            )}
+            <span>
+              <span className="inline-block w-2.5 h-2.5 rounded-sm bg-purple-200 align-middle mr-1" />
+              <b className="text-purple-700">Debía antes del pago</b> = capital pendiente en ese momento + interés del período
+            </span>
+          </div>
+          <span>
+            {data.cuotas?.filter(c=>c.estado==='pagada').length || 0} pagadas ·{' '}
+            {data.cuotas?.filter(c=>c.estado==='parcial').length || 0} parciales ·{' '}
+            {data.cuotas?.filter(c=>c.estado==='pendiente').length || 0} pendientes
+          </span>
+        </div>
 
         {/* Nota: el total de la columna Capital ($500.000 ej.) es el capital DEL
             CRÉDITO COMPLETO (lo que ya se pagó + lo que falta) — no es lo que falta
