@@ -213,7 +213,12 @@ export default function DetallePrestamo() {
       }
       mapa[pg.cuota_id].interes += interesPago
       mapa[pg.cuota_id].numPagos += 1
+      mapa[pg.cuota_id].pagado = (mapa[pg.cuota_id].pagado || 0) + parseFloat(pg.monto || 0)
       capitalPagadoAcum += capitalPago
+      // "Quedó debiendo": capital pendiente después del ÚLTIMO pago de esta cuota.
+      // El interés del período ya quedó cubierto por ese pago, así que es solo capital.
+      mapa[pg.cuota_id].capitalDespues = Math.max(0, capitalInicial - capitalPagadoAcum)
+      mapa[pg.cuota_id].reciboFinal = pg.numero_recibo
     }
     for (const k of Object.keys(mapa)) mapa[k].total = mapa[k].capitalAntes + mapa[k].interes
     return mapa
@@ -723,7 +728,7 @@ export default function DetallePrestamo() {
         <div className="overflow-x-auto">
         {/* Cuadrícula tipo Excel: cada celda con su borde, para que el analista no
             confunda la información de una celda con la de la vecina. */}
-        <table className="w-full min-w-[900px] text-sm tabular-nums border-collapse [&_th]:border [&_td]:border [&_th]:border-gray-300 [&_td]:border-gray-300">
+        <table className="w-full min-w-[1040px] text-sm tabular-nums border-collapse [&_th]:border [&_td]:border [&_th]:border-gray-300 [&_td]:border-gray-300">
           <thead className="bg-gray-50 text-gray-500 uppercase text-[11px] tracking-wide">
             <tr className="whitespace-nowrap">
               <th className="text-left px-3 py-3 w-10">#</th>
@@ -736,6 +741,10 @@ export default function DetallePrestamo() {
                 title="Lo que el cliente debía justo antes de pagar esta cuota: capital pendiente en ese momento + interés del período. Se calcula con lo registrado en cada pago (no cambia con recálculos posteriores).">
                 Debía antes del pago ⓘ
               </th>
+              <th className="text-right px-3 py-3 bg-emerald-50 text-emerald-700 cursor-help !border-r-2 !border-r-emerald-300"
+                title="Capital que quedó debiendo el cliente después del pago de esta cuota (el interés del período ya quedó pagado). Es: Debía antes del pago − lo pagado.">
+                Quedó debiendo ⓘ
+              </th>
               <th className="text-right px-3 py-3">Pendiente</th>
               <th className="text-center px-3 py-3">Estado</th>
               <th className="text-center px-3 py-3">Mora</th>
@@ -744,7 +753,14 @@ export default function DetallePrestamo() {
           <tbody className="divide-y divide-gray-100">
             {(data.cuotas||[]).map(c => {
               const pend = Math.max(0, parseFloat(c.monto_cuota) - parseFloat(c.monto_pagado||0))
-              const antes = saldoAntesPorCuota[c.id]
+              const base = saldoAntesPorCuota[c.id]
+              const antes = base ? (() => {
+                const interesPeriodo = c.estado === 'pagada'
+                  ? base.interes
+                  : Math.max(base.interes, parseFloat(c.abono_interes || 0))
+                const interesPendiente = Math.max(0, interesPeriodo - base.interes)
+                return { ...base, interes: interesPeriodo, total: base.capitalAntes + interesPeriodo, interesPendiente }
+              })() : null
               return (
               <tr key={c.id} className={`whitespace-nowrap hover:bg-gray-50 ${c.estado==='mora'?'bg-red-50':c.estado==='pagada'?'bg-green-50/30':c.estado==='parcial'?'bg-yellow-50/40':''}`}>
                 <td className="px-3 py-2 font-medium text-gray-700">{c.numero_cuota}</td>
@@ -765,6 +781,19 @@ export default function DetallePrestamo() {
                         <span className="text-blue-600">Cap. {fmt(antes.capitalAntes)}</span>
                         <span className="text-gray-400"> + </span>
                         <span className="text-orange-500">Int. {fmt(antes.interes)}</span>
+                      </div>
+                    </div>
+                  ) : <span className="text-gray-300">—</span>}
+                </td>
+                <td className="px-3 py-2 text-right bg-emerald-50/50 !border-r-2 !border-r-emerald-300"
+                  title={antes ? `Después del recibo ${antes.reciboFinal || ''}: ${fmt(antes.total)} − pagó ${fmt(antes.pagado)} = ${fmt(antes.capitalDespues + antes.interesPendiente)}` : 'Esta cuota aún no tiene pagos'}>
+                  {antes ? (
+                    <div className="leading-tight">
+                      <span className="text-base font-bold text-emerald-700">{fmt(antes.capitalDespues + antes.interesPendiente)}</span>
+                      <div className="text-sm font-semibold mt-0.5">
+                        {antes.interesPendiente > 0.5
+                          ? <><span className="text-blue-600">Cap. {fmt(antes.capitalDespues)}</span><span className="text-gray-400"> + </span><span className="text-orange-500">Int. pend. {fmt(antes.interesPendiente)}</span></>
+                          : <span className="text-blue-600">solo capital</span>}
                       </div>
                     </div>
                   ) : <span className="text-gray-300">—</span>}
@@ -809,6 +838,7 @@ export default function DetallePrestamo() {
                 {fmt(data.cuotas?.reduce((s,c) => s + parseFloat(c.monto_pagado||0), 0) || 0)}
               </td>
               <td className="px-3 py-3 bg-purple-50/50 !border-x-2 !border-purple-300" />
+              <td className="px-3 py-3 bg-emerald-50/50 !border-r-2 !border-r-emerald-300" />
               <td className="px-3 py-3 text-right text-red-600">
                 {fmt(data.cuotas?.reduce((s,c) => s + Math.max(0, parseFloat(c.monto_cuota||0) - parseFloat(c.monto_pagado||0)), 0) || 0)}
               </td>
@@ -831,6 +861,10 @@ export default function DetallePrestamo() {
             <span>
               <span className="inline-block w-2.5 h-2.5 rounded-sm bg-purple-200 align-middle mr-1" />
               <b className="text-purple-700">Debía antes del pago</b> = capital pendiente en ese momento + interés del período
+            </span>
+            <span>
+              <span className="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-200 align-middle mr-1" />
+              <b className="text-emerald-700">Quedó debiendo</b> = Debía antes − lo pagado (solo capital; el interés del período queda pagado)
             </span>
           </div>
           <span>
