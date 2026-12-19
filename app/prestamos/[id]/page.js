@@ -753,13 +753,16 @@ export default function DetallePrestamo() {
                 <td className="px-3 py-2 text-right text-blue-600">{fmt(c.abono_capital)}</td>
                 <td className="px-3 py-2 text-right text-orange-500">{fmt(c.abono_interes)}</td>
                 <td className="px-3 py-2 text-right text-green-600">{fmt(c.monto_pagado)}</td>
-                <td className="px-3 py-1.5 text-right bg-purple-50/50 border-x border-purple-100"
+                <td className="px-3 py-2 text-right bg-purple-50/50 border-x border-purple-100"
                   title={antes ? `Antes del recibo ${antes.recibo || ''}${antes.numPagos > 1 ? ` (primer pago de ${antes.numPagos})` : ''}` : 'Esta cuota aún no tiene pagos'}>
                   {antes ? (
                     <div className="leading-tight">
-                      <span className="font-semibold text-purple-700">{fmt(antes.total)}</span>
-                      <div className="text-[10px] text-gray-500">
-                        {fmt(antes.capitalAntes)} + {fmt(antes.interes)}
+                      <span className="text-base font-bold text-purple-700">{fmt(antes.total)}</span>
+                      {/* Desglose legible para el analista de créditos: mismo color que las columnas Capital (azul) e Interés (naranja) */}
+                      <div className="text-sm font-semibold mt-0.5">
+                        <span className="text-blue-600">Cap. {fmt(antes.capitalAntes)}</span>
+                        <span className="text-gray-400"> + </span>
+                        <span className="text-orange-500">Int. {fmt(antes.interes)}</span>
                       </div>
                     </div>
                   ) : <span className="text-gray-300">—</span>}
