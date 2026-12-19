@@ -742,7 +742,7 @@ export default function DetallePrestamo() {
                 Debía antes del pago ⓘ
               </th>
               <th className="text-right px-3 py-3 bg-emerald-50 text-emerald-700 cursor-help !border-r-2 !border-r-emerald-300"
-                title="Capital que quedó debiendo el cliente después del pago de esta cuota (el interés del período ya quedó pagado). Es: Debía antes del pago − lo pagado.">
+                title="Lo que quedó debiendo el cliente después del pago de esta cuota: saldo de capital + interés de la siguiente cuota (+ interés pendiente de esta cuota si el pago no lo cubrió).">
                 Quedó debiendo ⓘ
               </th>
               <th className="text-right px-3 py-3">Pendiente</th>
@@ -751,15 +751,25 @@ export default function DetallePrestamo() {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
-            {(data.cuotas||[]).map(c => {
+            {(data.cuotas||[]).map((c, idx) => {
               const pend = Math.max(0, parseFloat(c.monto_cuota) - parseFloat(c.monto_pagado||0))
               const base = saldoAntesPorCuota[c.id]
+              // Interés de la SIGUIENTE cuota (el que corre sobre el saldo que quedó):
+              //   - si la siguiente ya tiene pagos → su interés pagado (inmutable; si es parcial, el de la cuota)
+              //   - si aún no tiene pagos → el interés programado de esa cuota (abono_interes actual)
+              const sig = (data.cuotas||[])[idx + 1]
+              const interesSiguiente = !sig ? 0 : (() => {
+                const bs = saldoAntesPorCuota[sig.id]
+                if (bs) return sig.estado === 'pagada' ? bs.interes : Math.max(bs.interes, parseFloat(sig.abono_interes || 0))
+                return parseFloat(sig.abono_interes || 0)
+              })()
               const antes = base ? (() => {
                 const interesPeriodo = c.estado === 'pagada'
                   ? base.interes
                   : Math.max(base.interes, parseFloat(c.abono_interes || 0))
                 const interesPendiente = Math.max(0, interesPeriodo - base.interes)
-                return { ...base, interes: interesPeriodo, total: base.capitalAntes + interesPeriodo, interesPendiente }
+                return { ...base, interes: interesPeriodo, total: base.capitalAntes + interesPeriodo, interesPendiente,
+                         interesSiguiente, quedo: base.capitalDespues + interesPendiente + interesSiguiente }
               })() : null
               return (
               <tr key={c.id} className={`whitespace-nowrap hover:bg-gray-50 ${c.estado==='mora'?'bg-red-50':c.estado==='pagada'?'bg-green-50/30':c.estado==='parcial'?'bg-yellow-50/40':''}`}>
@@ -786,14 +796,14 @@ export default function DetallePrestamo() {
                   ) : <span className="text-gray-300">—</span>}
                 </td>
                 <td className="px-3 py-2 text-right bg-emerald-50/50 !border-r-2 !border-r-emerald-300"
-                  title={antes ? `Después del recibo ${antes.reciboFinal || ''}: ${fmt(antes.total)} − pagó ${fmt(antes.pagado)} = ${fmt(antes.capitalDespues + antes.interesPendiente)}` : 'Esta cuota aún no tiene pagos'}>
+                  title={antes ? `Después del recibo ${antes.reciboFinal || ''}: saldo de capital ${fmt(antes.capitalDespues)}${antes.interesPendiente > 0.5 ? ` + interés pendiente de esta cuota ${fmt(antes.interesPendiente)}` : ''}${antes.interesSiguiente > 0.5 ? ` + interés de la siguiente cuota ${fmt(antes.interesSiguiente)}` : ''} = ${fmt(antes.quedo)}` : 'Esta cuota aún no tiene pagos'}>
                   {antes ? (
                     <div className="leading-tight">
-                      <span className="text-base font-bold text-emerald-700">{fmt(antes.capitalDespues + antes.interesPendiente)}</span>
+                      <span className="text-base font-bold text-emerald-700">{fmt(antes.quedo)}</span>
                       <div className="text-sm font-semibold mt-0.5">
-                        {antes.interesPendiente > 0.5
-                          ? <><span className="text-blue-600">Cap. {fmt(antes.capitalDespues)}</span><span className="text-gray-400"> + </span><span className="text-orange-500">Int. pend. {fmt(antes.interesPendiente)}</span></>
-                          : <span className="text-blue-600">solo capital</span>}
+                        <span className="text-blue-600">Cap. {fmt(antes.capitalDespues)}</span>
+                        {antes.interesPendiente > 0.5 && <><span className="text-gray-400"> + </span><span className="text-red-600">Int. pend. {fmt(antes.interesPendiente)}</span></>}
+                        {antes.interesSiguiente > 0.5 && <><span className="text-gray-400"> + </span><span className="text-orange-500">Int. sig. {fmt(antes.interesSiguiente)}</span></>}
                       </div>
                     </div>
                   ) : <span className="text-gray-300">—</span>}
@@ -864,7 +874,7 @@ export default function DetallePrestamo() {
             </span>
             <span>
               <span className="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-200 align-middle mr-1" />
-              <b className="text-emerald-700">Quedó debiendo</b> = Debía antes − lo pagado (solo capital; el interés del período queda pagado)
+              <b className="text-emerald-700">Quedó debiendo</b> = saldo de capital después del pago + interés de la siguiente cuota (<b className="text-orange-500">Int. sig.</b>)
             </span>
           </div>
           <span>
