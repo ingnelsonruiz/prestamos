@@ -5,7 +5,9 @@ const SECRET  = new TextEncoder().encode(process.env.JWT_SECRET || 'inversiones-
 const COOKIE  = 'itl_session'
 
 // Rutas que NO requieren login
-const PUBLICAS = ['/login', '/estado', '/api/auth', '/api/estado', '/autoregistro', '/api/autoregistro', '/registro', '/api/registro']
+// /api/health: el login lo consulta antes de iniciar sesión (antes daba 307 y mostraba "Sin conexión").
+// /api/entorno: lo usa el aviso de entorno de pruebas (components/BannerEntorno.jsx). Ninguno expone datos.
+const PUBLICAS = ['/login', '/estado', '/api/auth', '/api/estado', '/autoregistro', '/api/autoregistro', '/registro', '/api/registro', '/api/health', '/api/entorno']
 
 export async function middleware(request) {
   const { pathname } = request.nextUrl
