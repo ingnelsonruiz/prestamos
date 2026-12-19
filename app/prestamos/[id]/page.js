@@ -728,26 +728,25 @@ export default function DetallePrestamo() {
         <div className="overflow-x-auto">
         {/* Cuadrícula tipo Excel: cada celda con su borde, para que el analista no
             confunda la información de una celda con la de la vecina. */}
-        <table className="w-full min-w-[1040px] text-sm tabular-nums border-collapse [&_th]:border [&_td]:border [&_th]:border-gray-300 [&_td]:border-gray-300">
+        <table className="w-full min-w-[720px] text-sm tabular-nums border-collapse [&_th]:border [&_td]:border [&_th]:border-gray-300 [&_td]:border-gray-300">
           <thead className="bg-gray-50 text-gray-500 uppercase text-[11px] tracking-wide">
-            <tr className="whitespace-nowrap">
-              <th className="text-left px-3 py-3 w-10">#</th>
-              {data.tipo !== 'fiado' && <th className="text-left px-3 py-3">Vencimiento</th>}
-              <th className="text-right px-3 py-3">Cuota</th>
-              <th className="text-right px-3 py-3">Capital</th>
-              <th className="text-right px-3 py-3">Interés</th>
-              <th className="text-right px-3 py-3">Pagado</th>
-              <th className="text-right px-3 py-3 bg-purple-50 text-purple-700 cursor-help !border-x-2 !border-purple-300"
+            <tr className="leading-tight align-bottom">
+              <th className="text-left px-1.5 py-2.5 w-10">#</th>
+              {data.tipo !== 'fiado' && <th className="text-left px-1.5 py-2.5">Vencimiento</th>}
+              <th className="text-right px-1.5 py-2.5">Cuota</th>
+              <th className="text-right px-1.5 py-2.5">Capital</th>
+              <th className="text-right px-1.5 py-2.5">Interés</th>
+              <th className="text-right px-1.5 py-2.5">Pagado</th>
+              <th className="text-right px-1.5 py-2.5 bg-purple-50 text-purple-700 cursor-help !border-x-2 !border-purple-300"
                 title="Lo que el cliente debía justo antes de pagar esta cuota: capital pendiente en ese momento + interés del período. Se calcula con lo registrado en cada pago (no cambia con recálculos posteriores).">
                 Debía antes del pago ⓘ
               </th>
-              <th className="text-right px-3 py-3 bg-emerald-50 text-emerald-700 cursor-help !border-r-2 !border-r-emerald-300"
+              <th className="text-right px-1.5 py-2.5 bg-emerald-50 text-emerald-700 cursor-help !border-r-2 !border-r-emerald-300"
                 title="Lo que quedó debiendo el cliente después del pago de esta cuota: saldo de capital + interés de la siguiente cuota (+ interés pendiente de esta cuota si el pago no lo cubrió).">
                 Quedó debiendo ⓘ
               </th>
-              <th className="text-right px-3 py-3">Pendiente</th>
-              <th className="text-center px-3 py-3">Estado</th>
-              <th className="text-center px-3 py-3">Mora</th>
+              <th className="text-right px-1.5 py-2.5">Pendiente</th>
+              <th className="text-center px-1.5 py-2.5">Estado / mora</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -773,56 +772,53 @@ export default function DetallePrestamo() {
               })() : null
               return (
               <tr key={c.id} className={`whitespace-nowrap hover:bg-gray-50 ${c.estado==='mora'?'bg-red-50':c.estado==='pagada'?'bg-green-50/30':c.estado==='parcial'?'bg-yellow-50/40':''}`}>
-                <td className="px-3 py-2 font-medium text-gray-700">{c.numero_cuota}</td>
+                <td className="px-1.5 py-2 font-medium text-gray-700">{c.numero_cuota}</td>
                 {data.tipo !== 'fiado' && (
-                  <td className="px-3 py-2 text-gray-500">{new Date(String(c.fecha_vencimiento).split('T')[0] + 'T12:00:00').toLocaleDateString('es-CO')}</td>
+                  <td className="px-1.5 py-2 text-gray-500">{new Date(String(c.fecha_vencimiento).split('T')[0] + 'T12:00:00').toLocaleDateString('es-CO')}</td>
                 )}
-                <td className="px-3 py-2 text-right font-semibold">{fmt(c.monto_cuota)}</td>
-                <td className="px-3 py-2 text-right text-blue-600">{fmt(c.abono_capital)}</td>
-                <td className="px-3 py-2 text-right text-orange-500">{fmt(c.abono_interes)}</td>
-                <td className="px-3 py-2 text-right text-green-600">{fmt(c.monto_pagado)}</td>
-                <td className="px-3 py-2 text-right bg-purple-50/50 !border-x-2 !border-purple-300"
+                <td className="px-1.5 py-2 text-right font-semibold">{fmt(c.monto_cuota)}</td>
+                <td className="px-1.5 py-2 text-right text-blue-600">{fmt(c.abono_capital)}</td>
+                <td className="px-1.5 py-2 text-right text-orange-500">{fmt(c.abono_interes)}</td>
+                <td className="px-1.5 py-2 text-right text-green-600">{fmt(c.monto_pagado)}</td>
+                <td className="px-1.5 py-2 text-right bg-purple-50/50 !border-x-2 !border-purple-300"
                   title={antes ? `Antes del recibo ${antes.recibo || ''}${antes.numPagos > 1 ? ` (primer pago de ${antes.numPagos})` : ''}` : 'Esta cuota aún no tiene pagos'}>
                   {antes ? (
                     <div className="leading-tight">
                       <span className="text-base font-bold text-purple-700">{fmt(antes.total)}</span>
                       {/* Desglose legible para el analista de créditos: mismo color que las columnas Capital (azul) e Interés (naranja) */}
                       <div className="text-sm font-semibold mt-0.5">
-                        <span className="text-blue-600">Cap. {fmt(antes.capitalAntes)}</span>
-                        <span className="text-gray-400"> + </span>
-                        <span className="text-orange-500">Int. {fmt(antes.interes)}</span>
+                        <div className="text-blue-600">Cap. {fmt(antes.capitalAntes)}</div>
+                        <div className="text-orange-500">+ Int. {fmt(antes.interes)}</div>
                       </div>
                     </div>
                   ) : <span className="text-gray-300">—</span>}
                 </td>
-                <td className="px-3 py-2 text-right bg-emerald-50/50 !border-r-2 !border-r-emerald-300"
+                <td className="px-1.5 py-2 text-right bg-emerald-50/50 !border-r-2 !border-r-emerald-300"
                   title={antes ? `Después del recibo ${antes.reciboFinal || ''}: saldo de capital ${fmt(antes.capitalDespues)}${antes.interesPendiente > 0.5 ? ` + interés pendiente de esta cuota ${fmt(antes.interesPendiente)}` : ''}${antes.interesSiguiente > 0.5 ? ` + interés de la siguiente cuota ${fmt(antes.interesSiguiente)}` : ''} = ${fmt(antes.quedo)}` : 'Esta cuota aún no tiene pagos'}>
                   {antes ? (
                     <div className="leading-tight">
                       <span className="text-base font-bold text-emerald-700">{fmt(antes.quedo)}</span>
                       <div className="text-sm font-semibold mt-0.5">
-                        <span className="text-blue-600">Cap. {fmt(antes.capitalDespues)}</span>
-                        {antes.interesPendiente > 0.5 && <><span className="text-gray-400"> + </span><span className="text-red-600">Int. pend. {fmt(antes.interesPendiente)}</span></>}
-                        {antes.interesSiguiente > 0.5 && <><span className="text-gray-400"> + </span><span className="text-orange-500">Int. sig. {fmt(antes.interesSiguiente)}</span></>}
+                        <div className="text-blue-600">Cap. {fmt(antes.capitalDespues)}</div>
+                        {antes.interesPendiente > 0.5 && <div className="text-red-600">+ Int. pend. {fmt(antes.interesPendiente)}</div>}
+                        {antes.interesSiguiente > 0.5 && <div className="text-orange-500">+ Int. sig. {fmt(antes.interesSiguiente)}</div>}
                       </div>
                     </div>
                   ) : <span className="text-gray-300">—</span>}
                 </td>
-                <td className="px-3 py-2 text-right">
+                <td className="px-1.5 py-2 text-right">
                   {pend > 0
                     ? <span className="font-bold text-red-600">{fmt(pend)}</span>
                     : <span className="text-gray-300">—</span>
                   }
                 </td>
-                <td className="px-3 py-2 text-center">
+                <td className="px-1.5 py-2 text-center">
                   <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${estadoColor[c.estado]||estadoColor.pendiente}`}>
                     {c.estado}
                   </span>
-                </td>
-                <td className="px-3 py-2 text-center text-xs">
-                  {c.dias_mora > 0
-                    ? <span className="text-red-600 font-semibold">{c.dias_mora}d</span>
-                    : <span className="text-gray-300">—</span>}
+                  {c.dias_mora > 0 && (
+                    <div className="text-xs text-red-600 font-semibold mt-0.5">{c.dias_mora} días de mora</div>
+                  )}
                 </td>
               </tr>
               )
@@ -831,28 +827,28 @@ export default function DetallePrestamo() {
           {/* ── TOTALES ── */}
           <tfoot className="border-t-2 border-gray-300 bg-gray-50 font-bold text-sm">
             <tr className="whitespace-nowrap">
-              <td className="px-3 py-3 text-gray-600 uppercase text-xs tracking-wide"
+              <td className="px-1.5 py-2.5 text-gray-600 uppercase text-xs tracking-wide"
                 colSpan={data.tipo !== 'fiado' ? 2 : 1}>
                 Totales ({data.cuotas?.length || 0} cuotas)
               </td>
-              <td className="px-3 py-3 text-right text-gray-800">
+              <td className="px-1.5 py-2.5 text-right text-gray-800">
                 {fmt(data.cuotas?.reduce((s,c) => s + parseFloat(c.monto_cuota||0), 0) || 0)}
               </td>
-              <td className="px-3 py-3 text-right text-blue-700">
+              <td className="px-1.5 py-2.5 text-right text-blue-700">
                 {fmt(data.cuotas?.reduce((s,c) => s + parseFloat(c.abono_capital||0), 0) || 0)}
               </td>
-              <td className="px-3 py-3 text-right text-orange-600">
+              <td className="px-1.5 py-2.5 text-right text-orange-600">
                 {fmt(data.cuotas?.reduce((s,c) => s + parseFloat(c.abono_interes||0), 0) || 0)}
               </td>
-              <td className="px-3 py-3 text-right text-green-700">
+              <td className="px-1.5 py-2.5 text-right text-green-700">
                 {fmt(data.cuotas?.reduce((s,c) => s + parseFloat(c.monto_pagado||0), 0) || 0)}
               </td>
-              <td className="px-3 py-3 bg-purple-50/50 !border-x-2 !border-purple-300" />
-              <td className="px-3 py-3 bg-emerald-50/50 !border-r-2 !border-r-emerald-300" />
-              <td className="px-3 py-3 text-right text-red-600">
+              <td className="px-1.5 py-2.5 bg-purple-50/50 !border-x-2 !border-purple-300" />
+              <td className="px-1.5 py-2.5 bg-emerald-50/50 !border-r-2 !border-r-emerald-300" />
+              <td className="px-1.5 py-2.5 text-right text-red-600">
                 {fmt(data.cuotas?.reduce((s,c) => s + Math.max(0, parseFloat(c.monto_cuota||0) - parseFloat(c.monto_pagado||0)), 0) || 0)}
               </td>
-              <td colSpan={2} />
+              <td />
             </tr>
           </tfoot>
         </table>
