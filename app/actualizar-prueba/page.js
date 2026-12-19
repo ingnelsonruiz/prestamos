@@ -142,6 +142,8 @@ export default function ActualizarPruebaPage() {
   const tablas = estado?.tablas || Object.keys(ETIQUETAS)
   const totalProd = estado?.filasProd ? Object.values(estado.filasProd).reduce((a, b) => a + b, 0) : null
   const totalPrueba = estado?.filasPrueba ? Object.values(estado.filasPrueba).reduce((a, b) => a + b, 0) : null
+  const propias = estado?.propiasPrueba || {}
+  const totalPropias = Object.values(propias).reduce((a, b) => a + (b || 0), 0)
   const puedeEjecutar = estado?.ok && !estado?.errorProd && confirmacion === 'ACTUALIZAR' && !ejecutando
 
   return (
@@ -206,6 +208,11 @@ export default function ActualizarPruebaPage() {
             <div className="bg-white rounded-2xl border p-4" title="Total de filas en las 16 tablas de la base de prueba.">
               <p className="text-xs font-semibold text-gray-500 uppercase">Filas en prueba</p>
               <p className="text-2xl font-bold text-gray-900">{num(totalPrueba)}</p>
+              {totalPropias > 0 && totalPrueba !== null && (
+                <p className="text-xs text-gray-600 mt-0.5">
+                  = {num(totalPrueba - totalPropias)} de producción + <b>{num(totalPropias)} propias de prueba</b>
+                </p>
+              )}
               <p className="text-xs text-gray-400">Fuente: base HERMANOS_LIÑAN_TEST</p>
             </div>
             <div className="bg-white rounded-2xl border p-4" title="Última vez que se ejecutó esta actualización, quién la hizo y cuánto tardó.">
@@ -221,7 +228,7 @@ export default function ActualizarPruebaPage() {
           <div className="bg-white rounded-2xl border overflow-hidden">
             <div className="px-5 py-3 border-b bg-gray-50">
               <h2 className="font-bold text-gray-800">Producción vs. Prueba (antes de actualizar)</h2>
-              <p className="text-xs text-gray-500">Filas por tabla. En amarillo, las tablas donde prueba ya no es igual a producción.</p>
+              <p className="text-xs text-gray-500">Filas por tabla. En amarillo, las tablas donde prueba ya no es igual a producción. <span className="text-indigo-700">En morado, filas que existen solo en prueba</span> (usuario <code>admin_prueba</code>, registro de la última actualización y auditoría generada en prueba): por eso prueba puede tener más filas que producción.</p>
             </div>
             <table className="w-full text-sm">
               <thead className="text-xs text-gray-500 uppercase bg-gray-50">
@@ -236,13 +243,23 @@ export default function ActualizarPruebaPage() {
                 {tablas.map(t => {
                   const p = estado.filasProd?.[t], s = estado.filasPrueba?.[t]
                   const dif = p !== undefined && s !== undefined ? s - p : null
+                  const prop = propias[t] || 0
+                  // Diferencia real frente a producción, sin contar las filas propias de prueba
+                  const difDatos = dif === null ? null : dif - prop
                   return (
-                    <tr key={t} className={`border-t ${dif ? 'bg-amber-50' : ''}`}>
+                    <tr key={t} className={`border-t ${difDatos ? 'bg-amber-50' : ''}`}>
                       <td className="px-5 py-2">{ETIQUETAS[t] || t} <span className="text-xs text-gray-400">({t})</span></td>
                       <td className="px-5 py-2 text-right font-mono">{num(p)}</td>
                       <td className="px-5 py-2 text-right font-mono">{num(s)}</td>
-                      <td className={`px-5 py-2 text-right font-mono ${dif ? 'font-bold text-amber-700' : 'text-gray-400'}`}>
-                        {dif === null ? '—' : dif === 0 ? 'igual' : (dif > 0 ? '+' : '') + num(dif)}
+                      <td className="px-5 py-2 text-right font-mono">
+                        <span className={difDatos ? 'font-bold text-amber-700' : 'text-gray-400'}>
+                          {difDatos === null ? '—' : difDatos === 0 ? 'igual' : (difDatos > 0 ? '+' : '') + num(difDatos)}
+                        </span>
+                        {prop > 0 && (
+                          <span className="block text-xs text-indigo-700" title="Filas que existen solo en prueba; no vienen de producción.">
+                            + {num(prop)} solo de prueba
+                          </span>
+                        )}
                       </td>
                     </tr>
                   )
